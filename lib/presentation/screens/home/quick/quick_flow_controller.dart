@@ -7,6 +7,7 @@ import 'package:delivery_boy/presentation/controllers/base_controller.dart';
 import '../home_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:delivery_boy/core/utils/friendly_message.dart';
+import 'package:delivery_boy/core/utils/work_day.dart';
 import 'package:delivery_boy/core/services/push_notification_service.dart';
 import 'package:delivery_boy/core/services/online_status_service.dart';
 import 'package:delivery_boy/core/network/api_client.dart';
@@ -196,9 +197,21 @@ class QuickFlowController extends BaseController {
   final _picker = ImagePicker();
   bool _isDisposed = false;
 
+  // Orders and counts cover one day: reload when the app comes back on a new day.
+  AppLifecycleListener? _dayListener;
+  String _loadedDay = WorkDay.today();
+
+  void _reloadIfNewDay() {
+    final today = WorkDay.today();
+    if (today == _loadedDay) return;
+    _loadedDay = today;
+    fetchOrders();
+  }
+
   @override
   void onClose() {
     _isDisposed = true;
+    _dayListener?.dispose();
     _searchWorker?.dispose();
     fvdOtpController.dispose();
     fvdRecipientNameController.dispose();
@@ -328,6 +341,8 @@ class QuickFlowController extends BaseController {
   @override
   void onInit() {
     super.onInit();
+    _loadedDay = WorkDay.today();
+    _dayListener = AppLifecycleListener(onResume: _reloadIfNewDay);
     fetchOrders();
     fetchProfile();
     _initPendingReasons();

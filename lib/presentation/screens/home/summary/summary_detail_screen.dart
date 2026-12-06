@@ -20,18 +20,9 @@ class SummaryDetailScreen extends GetView<SummaryDetailController> {
           controller.rxShipment.value ?? controller.initialShipment;
 
       final uiOrderType = (shipment.orderType ?? '').toUpperCase();
-      final category = ['RVP', 'REVERSE', 'REVERSE_PICKUP'].contains(uiOrderType)
-          ? 'RVP'
-          : ['RT', 'RETURN'].contains(uiOrderType)
-              ? 'RT'
-              : ['FM', 'FIRST_MILE', 'FIRSTMILE'].contains(uiOrderType)
-                  ? 'FM'
-                  : ['NORMAL', 'FWD', 'FORWARD'].contains(uiOrderType)
-                      ? 'FWD'
-                      : (uiOrderType.isNotEmpty ? uiOrderType : 'FWD');
-
       final baseStatus = controller.listStatus ?? shipment.orderStatus?.toUpperCase() ?? 'DISPATCH';
-      final displayStatus = '$category - $baseStatus';
+      // The internal order type (FWD / RVP / RT / FM) is not shown to the rider.
+      final displayStatus = baseStatus;
 
       Color statusColor;
       switch (baseStatus) {
@@ -323,8 +314,12 @@ class SummaryDetailScreen extends GetView<SummaryDetailController> {
   }
 
   Widget _buildPaymentSummary(OrderModel shipment) {
-    final isCod = (shipment.paymentMethod?.toLowerCase() == 'cod');
-    double totalAmount = shipment.totalPayable ?? shipment.totalAmount ?? 0;
+    // Checkout payment mode (COD / prepaid) and the same total the customer app shows.
+    final isCod = shipment.isCod;
+    final double totalAmount = shipment.totalPayable ?? shipment.totalAmount ?? 0;
+    final amountText = totalAmount % 1 == 0
+        ? totalAmount.toInt().toString()
+        : totalAmount.toStringAsFixed(2);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,11 +335,11 @@ class SummaryDetailScreen extends GetView<SummaryDetailController> {
             children: [
               _buildSummaryRow(
                 'Payment Mode =',
-                isCod ? 'COD' : 'Prepaid',
+                isCod ? 'COD' : 'Prepaid (Online)',
               ),
               _buildSummaryRow(
                 'Order Amount =',
-                isCod ? '₹ $totalAmount' : 'Paid',
+                isCod ? '₹ $amountText' : '₹ $amountText (Paid)',
               ),
               if (shipment.deliveryTimePaymentMode != null && shipment.deliveryTimePaymentMode!.isNotEmpty)
                 _buildSummaryRow(

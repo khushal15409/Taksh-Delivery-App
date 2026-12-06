@@ -5,6 +5,7 @@ import 'dart:io';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/network/api_client.dart';
+import '../../core/utils/work_day.dart';
 
 class ShipmentRepository {
   final ApiClient apiClient;
@@ -107,7 +108,8 @@ class ShipmentRepository {
     required String token,
     String? status,
   }) async {
-    String endpoint = '${AppConstants.orderListingEndpoint}?page=$page';
+    String endpoint =
+        '${AppConstants.orderListingEndpoint}?page=$page&date=${WorkDay.today()}';
     if (status != null && status != 'All') {
       endpoint += '&order_type=${status.toLowerCase()}';
     }
@@ -474,7 +476,8 @@ class ShipmentRepository {
   Future<dynamic> getOrderSummary({
     required String token,
   }) async {
-    const endpoint = AppConstants.orderSummaryEndpoint;
+    final endpoint =
+        '${AppConstants.orderSummaryEndpoint}?date=${WorkDay.today()}';
     debugPrint('🚀 [API REQ] GET: $endpoint');
 
     final res = await apiClient.get(
@@ -494,7 +497,7 @@ class ShipmentRepository {
     final metricParam =
         (metric != null && metric.isNotEmpty) ? '&metric=$metric' : '';
     final endpoint =
-        '${AppConstants.orderListByCountEndpoint}?order_type=$orderType$metricParam&page=$page';
+        '${AppConstants.orderListByCountEndpoint}?order_type=$orderType$metricParam&page=$page&date=${WorkDay.today()}';
     debugPrint('🚀 [API REQ] GET: $endpoint');
 
     final res = await apiClient.get(
@@ -747,7 +750,8 @@ class ShipmentRepository {
     String? search,
     int page = 1,
   }) async {
-    String endpoint = '${AppConstants.quickOrdersEndpoint}?page=$page';
+    String endpoint =
+        '${AppConstants.quickOrdersEndpoint}?page=$page&date=${WorkDay.today()}';
     if (search != null && search.isNotEmpty) {
       endpoint += '&search=$search';
     }
@@ -1088,7 +1092,8 @@ class ShipmentRepository {
   Future<dynamic> getQuickOrdersSummary({
     required String token,
   }) async {
-    return await apiClient.get(AppConstants.quickOrdersSummaryEndpoint,
+    return await apiClient.get(
+        '${AppConstants.quickOrdersSummaryEndpoint}?date=${WorkDay.today()}',
         token: token);
   }
 
@@ -1098,7 +1103,7 @@ class ShipmentRepository {
     required String token,
   }) async {
     return await apiClient.get(
-      "${AppConstants.quickOrdersListByCountEndpoint}?metric=$metric&page=$page",
+      "${AppConstants.quickOrdersListByCountEndpoint}?metric=$metric&page=$page&date=${WorkDay.today()}",
       token: token,
     );
   }

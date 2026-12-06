@@ -1,4 +1,5 @@
 import 'package:delivery_boy/core/services/session_service.dart';
+import 'package:delivery_boy/core/utils/work_day.dart';
 import 'package:delivery_boy/data/models/order_model.dart';
 import 'package:delivery_boy/data/repository/shipment_repository.dart';
 import 'package:delivery_boy/presentation/controllers/base_controller.dart';
@@ -45,10 +46,24 @@ class HomeController extends BaseController {
   final cashValue = "0.00".obs;
   final onlineValue = "0.00".obs;
 
+  // Orders and summary cover one day: reload when the app comes back on a new day.
+  AppLifecycleListener? _dayListener;
+  String _loadedDay = WorkDay.today();
+
   @override
   void onInit() {
     super.onInit();
     scrollController.addListener(_scrollListener);
+    _loadedDay = WorkDay.today();
+    _dayListener = AppLifecycleListener(onResume: _reloadIfNewDay);
+    fetchOrders();
+    fetchSummary();
+  }
+
+  void _reloadIfNewDay() {
+    final today = WorkDay.today();
+    if (today == _loadedDay) return;
+    _loadedDay = today;
     fetchOrders();
     fetchSummary();
   }
@@ -407,6 +422,7 @@ class HomeController extends BaseController {
 
   @override
   void onClose() {
+    _dayListener?.dispose();
     scrollController.removeListener(_scrollListener);
     // We defer actual .dispose() to avoid Flutter's
     // "ScrollController used after being disposed"

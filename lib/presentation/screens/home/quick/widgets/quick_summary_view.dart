@@ -4,6 +4,7 @@ import 'package:delivery_boy/core/constants/app_colors.dart';
 import 'package:delivery_boy/core/constants/app_routes.dart';
 import '../quick_flow_controller.dart';
 import 'package:delivery_boy/presentation/widgets/app_design.dart';
+import 'package:delivery_boy/core/utils/work_day.dart';
 
 class QuickSummaryView extends GetView<QuickFlowController> {
   const QuickSummaryView({super.key});
@@ -160,13 +161,28 @@ class QuickSummaryView extends GetView<QuickFlowController> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                "Collection Details",
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
-                ),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      "Collection Details",
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ink,
+                      ),
+                    ),
+                  ),
+                  // Every count here is for today only.
+                  Text(
+                    WorkDay.label(),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.muted,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
               _buildVerticalMetricItem(

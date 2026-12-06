@@ -51,6 +51,21 @@ void _navigateToFlow(OrderModel shipment) {
   }
 }
 
+/// Readable order status for the card pill, e.g. "out_for_delivery" ->
+/// "Out For Delivery". The internal order type (FWD / RVP / RT / FM) is never
+/// shown on a card.
+String _statusLabel(String? status) {
+  final raw = (status ?? '').trim();
+  if (raw.isEmpty) return '';
+  // Status codes like "rt_undelivered" / "fm_pending" carry the type too: drop it.
+  const typeWords = {'fwd', 'rvp', 'rt', 'fm'};
+  return raw
+      .split(RegExp(r'[_\s]+'))
+      .where((w) => w.isNotEmpty && !typeWords.contains(w.toLowerCase()))
+      .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())
+      .join(' ');
+}
+
 Color _categoryColor(String category) {
   switch (category) {
     case 'RVP':
@@ -88,7 +103,6 @@ class ShipmentCard extends StatelessWidget {
     final width = MediaQuery.of(context).size.width;
     final category = _resolveCategory(shipment);
     final catColor = _categoryColor(category);
-    final uiOrderType = (shipment.orderType ?? '').toUpperCase();
 
     final customerName = shipment.customer?.name ?? 'Customer';
     final orderNumber = shipment.orderNumber ?? '-';
@@ -116,9 +130,11 @@ class ShipmentCard extends StatelessWidget {
 
     final amountValue = totalAmount ?? 0;
     final amountText = '\u20B9${amountValue % 1 == 0 ? amountValue.toInt().toString() : amountValue.toStringAsFixed(2)}';
-    final paymentLabel = isCod ? 'COD' : 'Prepaid';
-    final pillText =
-        forcedStatus != null ? '$category - $forcedStatus' : uiOrderType;
+    final paymentLabel = isCod ? 'COD' : 'PREPAID';
+    final paymentColor = isCod ? Colors.orange : Colors.green;
+    // Summary lists pass the tile they came from (SUCCESS / FAILED / ...);
+    // otherwise the pill shows the order's own status. Never FWD/RVP/RT/FM.
+    final pillText = forcedStatus ?? _statusLabel(shipment.orderStatus);
     final pillColor = forcedColor ?? catColor;
 
     return InkWell(
@@ -179,6 +195,7 @@ class ShipmentCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (pillText.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 Container(
                   padding:
@@ -196,6 +213,7 @@ class ShipmentCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                ],
               ],
             ),
             const SizedBox(height: 10),
@@ -237,33 +255,28 @@ class ShipmentCard extends StatelessWidget {
                   ),
                 ],
                 const Spacer(),
-                if (!(category == 'FWD' && !isQuick))
-                  _Badge(
-                    label: paymentLabel.toUpperCase(),
-                    bg: (isCod ? Colors.orange : Colors.green).withOpacity(0.12),
-                    border: (isCod ? Colors.orange : Colors.green)
-                        .withOpacity(0.4),
-                    textColor: isCod ? Colors.orange : Colors.green,
-                  ),
-                if (category == 'FWD' && !isQuick)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        isCod ? amountText : 'Paid',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                          fontSize: 17,
-                        ),
+                // Same total the customer app shows, with how the customer
+                // chose to pay at checkout.
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      amountText,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        fontSize: 17,
                       ),
-                      Text(
-                        paymentLabel,
-                        style: const TextStyle(
-                            color: AppColors.textSecondary, fontSize: 11),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 2),
+                    _Badge(
+                      label: paymentLabel,
+                      bg: paymentColor.withOpacity(0.12),
+                      border: paymentColor.withOpacity(0.4),
+                      textColor: paymentColor,
+                    ),
+                  ],
+                ),
               ],
             ),
           ],

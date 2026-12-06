@@ -12,6 +12,9 @@ class OrderModel {
   final String? trackingId;
   final String? paymentMethod;
   final String? paymentStatus;
+
+  /// 'cod' or 'prepaid' as the customer chose at checkout (from the backend).
+  final String? paymentMode;
   final double? totalAmount;
   final String? createdAt;
   final String? deliveryTimePaymentMode;
@@ -46,6 +49,7 @@ class OrderModel {
     this.slaStatus,
     this.paymentMethod,
     this.paymentStatus,
+    this.paymentMode,
     this.totalAmount,
     this.createdAt,
     this.confirmedAt,
@@ -108,6 +112,9 @@ class OrderModel {
       paymentStatus: json['payment_status']?.toString() ??
           _nested(json, 'order', 'payment_status') ??
           _nested(json, 'payment', 'payment_status'),
+      paymentMode: json['payment_mode']?.toString() ??
+          _nested(json, 'order', 'payment_mode') ??
+          _nested(json, 'payment', 'payment_mode'),
       totalAmount: _parseFloatOrNum(json['total_payable'] ??
           json['payable_amount'] ??
           json['total_amount'] ??
@@ -161,6 +168,9 @@ class OrderModel {
       'delivery_type': deliveryType,
       'is_express': isExpress,
       'sla_minutes': slaMinutes,
+      'payment_method': paymentMethod,
+      'payment_status': paymentStatus,
+      'payment_mode': paymentMode,
       'total_amount': totalAmount,
       'created_at': createdAt,
       'customer': customer?.toJson(),
@@ -176,8 +186,14 @@ class OrderModel {
   }
 
   /// True when the order is cash-on-delivery; false for prepaid/online.
-  /// Payment method decides first; payment status is only a fallback.
+  /// The checkout payment mode from the backend decides first (cash / UPI
+  /// collected at the door never turns a COD order into prepaid); payment
+  /// method and then payment status are only fallbacks for older responses.
   bool get isCod {
+    final mode = (paymentMode ?? '').trim().toLowerCase();
+    if (mode == 'cod') return true;
+    if (mode == 'prepaid') return false;
+
     final method = (paymentMethod ?? '').trim().toLowerCase();
     if (method.isNotEmpty) {
       if (method.contains('online') ||

@@ -3,6 +3,7 @@ import 'package:delivery_boy/presentation/screens/home/home_controller.dart';
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/work_day.dart';
 import '../../../widgets/app_design.dart';
 
 class SummaryView extends StatelessWidget {
@@ -30,15 +31,30 @@ class SummaryView extends StatelessWidget {
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
                 onPressed: () => controller.changeTabIndex(0),
               ),
-              const Expanded(
-                child: Text(
-                  "Order Summary",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      "Order Summary",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    // Every count here is for today only.
+                    Text(
+                      WorkDay.label(),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 48),
