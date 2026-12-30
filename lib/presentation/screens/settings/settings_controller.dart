@@ -9,6 +9,7 @@ import 'package:delivery_boy/data/models/user_model.dart';
 import 'package:delivery_boy/core/constants/app_strings.dart';
 import 'package:delivery_boy/core/constants/app_routes.dart';
 
+import 'package:delivery_boy/presentation/widgets/app_design.dart';
 import 'package:delivery_boy/core/services/session_service.dart';
 import 'package:delivery_boy/core/services/push_notification_service.dart';
 import 'package:delivery_boy/core/services/online_status_service.dart';
@@ -58,35 +59,34 @@ class SettingsController extends BaseController {
     }
   }
 
-  void logout() {
-    Get.defaultDialog(
+  Future<void> logout() async {
+    final ok = await showConfirmSwal(
+      icon: Icons.logout_rounded,
       title: AppStrings.logoutConfirm,
-      middleText: AppStrings.logoutMessage,
-      textConfirm: AppStrings.yes,
-      textCancel: AppStrings.no,
-      confirmTextColor: Colors.white,
-      onConfirm: () async {
-        Get.back(); // Close dialog
-        try {
-          showLoading();
-          // Stop pushes for this device first: the token is revoked by the logout call.
-          await PushNotificationService.instance.unregisterDevice();
-          final token = _sessionService.token;
-          if (token != null) {
-            await _authRepository.logout(token);
-          }
-          OnlineStatusService.instance.reset();
-          _sessionService.clearSession();
-          hideLoading();
-          Get.offAllNamed(AppRoutes.login);
-        } catch (e) {
-          // Even if API fails, clear session locally for safety
-          OnlineStatusService.instance.reset();
-          _sessionService.clearSession();
-          hideLoading();
-          Get.offAllNamed(AppRoutes.login);
-        }
-      },
+      message: AppStrings.logoutMessage,
+      yesText: AppStrings.yes,
+      noText: AppStrings.no,
     );
+    if (!ok) return;
+
+    try {
+      showLoading();
+      // Stop pushes for this device first: the token is revoked by the logout call.
+      await PushNotificationService.instance.unregisterDevice();
+      final token = _sessionService.token;
+      if (token != null) {
+        await _authRepository.logout(token);
+      }
+      OnlineStatusService.instance.reset();
+      _sessionService.clearSession();
+      hideLoading();
+      Get.offAllNamed(AppRoutes.login);
+    } catch (e) {
+      // Even if API fails, clear session locally for safety
+      OnlineStatusService.instance.reset();
+      _sessionService.clearSession();
+      hideLoading();
+      Get.offAllNamed(AppRoutes.login);
+    }
   }
 }

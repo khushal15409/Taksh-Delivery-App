@@ -5,8 +5,11 @@ import 'package:get/get.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_routes.dart';
+import '../../core/services/delivery_mode_service.dart';
 import '../../core/services/online_status_service.dart';
 import '../../core/services/push_notification_service.dart';
+import '../../core/services/session_service.dart';
+import '../../data/models/user_model.dart';
 
 /// Blue header with the skyline background used by every main screen.
 class AppHeaderBox extends StatelessWidget {
@@ -61,10 +64,11 @@ class StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.12),
@@ -73,27 +77,33 @@ class StatCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
+      // Scales down as one piece, so big counts and large phone fonts never overflow.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
               value,
               style: TextStyle(
                 fontSize: 22,
+                height: 1,
                 fontWeight: FontWeight.w800,
                 color: color,
               ),
             ),
-          ),
-          const SizedBox(height: 1),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, color: AppTheme.muted),
-          ),
-        ],
+            const SizedBox(width: 7),
+            Text(
+              label.replaceFirst(' ', '\n'),
+              style: const TextStyle(
+                fontSize: 11.5,
+                height: 1.15,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.ink,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -203,84 +213,129 @@ class _DonutPainter extends CustomPainter {
       old.success != success || old.failed != failed;
 }
 
-/// Confirmation dialog in the app's style (Exit App, ...).
-Future<void> showAppConfirmDialog({
+/// The confirmation popup of the whole app (mode, online status, logout, exit).
+/// True only when the rider pressed [yesText]; closing it any other way is a no.
+Future<bool> showConfirmSwal({
   required IconData icon,
   required String title,
   required String message,
   required String yesText,
-  required String noText,
-  required VoidCallback onYes,
-}) {
-  return Get.dialog(
-    Dialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: AppTheme.danger.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: AppTheme.danger, size: 28),
-            ),
-            const SizedBox(height: 14),
-            Text(title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.ink)),
-            const SizedBox(height: 6),
-            Text(message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, color: AppTheme.muted)),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Get.back(),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.brandBlue,
-                      side: const BorderSide(color: AppTheme.brandBlue),
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24)),
-                    ),
-                    child: Text(noText,
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: onYes,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.danger,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24)),
-                    ),
-                    child: Text(yesText,
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+  String noText = 'Cancel',
+  Color color = AppTheme.danger,
+}) async {
+  final confirmed = await Get.dialog<bool>(
+    _ConfirmSwal(
+      icon: icon,
+      title: title,
+      message: message,
+      yesText: yesText,
+      noText: noText,
+      color: color,
     ),
   );
+  return confirmed ?? false;
+}
+
+class _ConfirmSwal extends StatelessWidget {
+  const _ConfirmSwal({
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.yesText,
+    required this.noText,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final String yesText;
+  final String noText;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    // Navigator, not Get.back(): that one closes an open snackbar instead of the popup.
+    void close(bool answer) => Navigator.of(context).pop(answer);
+    final shape =
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(24));
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.8, end: 1),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutBack,
+      builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+      child: Dialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: color.withOpacity(0.35), width: 3),
+                ),
+                child: Icon(icon, color: color, size: 34),
+              ),
+              const SizedBox(height: 16),
+              Text(title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink)),
+              const SizedBox(height: 8),
+              Text(message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 14, height: 1.4, color: AppTheme.muted)),
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => close(false),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.muted,
+                        side: const BorderSide(color: Color(0xFFCBD5E1)),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: shape,
+                      ),
+                      child: Text(noText,
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => close(true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: color,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: shape,
+                      ),
+                      child: Text(yesText,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Empty list state (open box illustration + refresh button).
@@ -403,32 +458,16 @@ class _OnlineSwitchState extends State<OnlineSwitch> {
   /// Asks first; the status is only sent to the server after the rider confirms.
   /// The switch itself never moves until the server accepted the change.
   Future<void> _confirmAndSet(bool value) async {
-    final ok = await Get.dialog<bool>(
-      AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(value ? 'Go Online?' : 'Go Offline?'),
-        content: Text(value
-            ? 'You will start receiving new orders.'
-            : 'You will stop receiving new orders.'),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(result: false),
-            child: const Text('CANCEL'),
-          ),
-          ElevatedButton(
-            onPressed: () => Get.back(result: true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor:
-                  value ? const Color(0xFF22C55E) : AppTheme.danger,
-            ),
-            child: Text(value ? 'GO ONLINE' : 'GO OFFLINE',
-                style: const TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-      barrierDismissible: true,
+    final ok = await showConfirmSwal(
+      icon: value ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+      title: value ? 'Go Online?' : 'Go Offline?',
+      message: value
+          ? 'You will start receiving new orders.'
+          : 'You will stop receiving new orders.',
+      yesText: value ? 'Go Online' : 'Go Offline',
+      color: value ? AppTheme.success : AppTheme.danger,
     );
-    if (ok == true) {
+    if (ok) {
       await _service.setOnline(value);
     }
   }
@@ -485,5 +524,150 @@ class _OnlineSwitchState extends State<OnlineSwitch> {
         ),
       );
     });
+  }
+}
+
+/// Quick | Standard switch of the headers. Only shown to a rider set up for both.
+class DeliveryModeSwitch extends StatelessWidget {
+  const DeliveryModeSwitch({super.key});
+
+  Future<void> _confirmAndSwitch(String mode, int pending) async {
+    final toQuick = mode == UserModel.quick;
+    final ok = await showConfirmSwal(
+      icon: toQuick ? Icons.bolt_rounded : Icons.local_shipping_outlined,
+      title: toQuick ? 'Switch to Quick?' : 'Switch to Standard?',
+      message: toQuick
+          ? 'You will see your 30-minute orders, and new ones can be assigned to you.'
+          : 'New quick orders will not be auto-assigned to you in Standard mode. '
+              '${pending > 0 ? 'Your pending quick orders stay with you.' : ''}'
+              .trim(),
+      yesText: 'Yes, Switch',
+      color: AppTheme.brandBlue,
+    );
+    if (ok) await DeliveryModeService.instance.switchTo(mode);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = Get.find<SessionService>();
+    final service = DeliveryModeService.instance;
+
+    return Obx(() {
+      final user = session.user;
+      final busy = service.isBusy.value;
+      final pending = session.pendingQuickOrders.value;
+      if (user == null || !user.canSwitchMode) return const SizedBox.shrink();
+
+      return Container(
+        margin: const EdgeInsets.only(top: 4, bottom: 14),
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.2),
+          borderRadius: BorderRadius.circular(23),
+          border: Border.all(color: Colors.white38),
+        ),
+        child: Row(
+          children: [
+            _ModeSegment(
+              icon: Icons.bolt_rounded,
+              label: 'Quick',
+              selected: user.isQuickFlow,
+              busy: busy,
+              // The count matters in Standard, where the quick list is not on screen.
+              badge: user.isQuickFlow ? 0 : pending,
+              onTap: () => _confirmAndSwitch(UserModel.quick, pending),
+            ),
+            _ModeSegment(
+              icon: Icons.local_shipping_outlined,
+              label: 'Standard',
+              selected: !user.isQuickFlow,
+              busy: busy,
+              onTap: () => _confirmAndSwitch(UserModel.standard, pending),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+class _ModeSegment extends StatelessWidget {
+  const _ModeSegment({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.busy,
+    required this.onTap,
+    this.badge = 0,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool busy;
+  final int badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppTheme.deepBlue : Colors.white;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: busy || selected ? null : onTap,
+          child: Container(
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (busy && !selected)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white),
+                  )
+                else
+                  Icon(icon, size: 18, color: color),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: color,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700)),
+                ),
+                if (badge > 0) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: AppTheme.danger,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(badge > 99 ? '99+' : '$badge',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

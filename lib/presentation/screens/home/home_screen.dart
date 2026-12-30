@@ -309,6 +309,7 @@ class HomeScreen extends StatelessWidget {
               ),
             ],
           ),
+          const DeliveryModeSwitch(),
           Obx(() => Row(
                 children: [
                   Expanded(
@@ -341,15 +342,15 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  void _showExitDialog(BuildContext context) {
-    showAppConfirmDialog(
+  Future<void> _showExitDialog(BuildContext context) async {
+    final ok = await showConfirmSwal(
       icon: Icons.logout_rounded,
       title: AppStrings.exitApp,
       message: AppStrings.exitMessage,
       yesText: AppStrings.yes,
       noText: AppStrings.no,
-      onYes: () => SystemNavigator.pop(),
     );
+    if (ok) SystemNavigator.pop();
   }
 
   Widget _buildShimmerList(double width) {

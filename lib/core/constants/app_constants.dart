@@ -12,6 +12,7 @@ class AppConstants {
   static const String profilePictureEndpoint = '/delivery-man/profile/picture';
   static const String logoutEndpoint = '/delivery-man/logout';
   static const String onlineStatusEndpoint = '/delivery-man/online-status';
+  static const String switchModeEndpoint = '/delivery-man/switch-mode';
   static const String heartbeatEndpoint = '/delivery-man/heartbeat';
 
   // Push notifications + notification inbox

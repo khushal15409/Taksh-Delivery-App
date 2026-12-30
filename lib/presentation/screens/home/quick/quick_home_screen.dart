@@ -142,6 +142,7 @@ class QuickHomeScreen extends GetView<QuickFlowController> {
               ),
             ],
           ),
+          const DeliveryModeSwitch(),
           Row(
             children: [
               Expanded(

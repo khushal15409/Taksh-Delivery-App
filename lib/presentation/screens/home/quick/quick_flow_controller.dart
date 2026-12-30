@@ -4,6 +4,7 @@ import 'package:delivery_boy/data/models/user_model.dart';
 import 'package:delivery_boy/data/repository/profile_repository.dart';
 import 'package:delivery_boy/data/repository/shipment_repository.dart';
 import 'package:delivery_boy/presentation/controllers/base_controller.dart';
+import 'package:delivery_boy/presentation/widgets/app_design.dart';
 import '../home_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:delivery_boy/core/utils/friendly_message.dart';
@@ -1530,31 +1531,6 @@ class QuickFlowController extends BaseController {
     );
   }
 
-  void _showConfirmDialog({
-    required String title,
-    required String message,
-    required VoidCallback onConfirm,
-    required String confirmText,
-    required Color confirmColor,
-  }) {
-    Get.dialog(
-      AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(onPressed: () => Get.back(), child: const Text("CANCEL")),
-          ElevatedButton(
-            onPressed: onConfirm,
-            style: ElevatedButton.styleFrom(backgroundColor: confirmColor),
-            child:
-                Text(confirmText, style: const TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> submitCustomerCancel() async {
     if (selectedCustomerCancelReasonId.value.isEmpty) {
       Get.snackbar("Error", "Please select a reason");
@@ -1637,54 +1613,46 @@ class QuickFlowController extends BaseController {
     }
   }
 
-  void confirmLogout() {
-    _showConfirmDialog(
+  Future<void> confirmLogout() async {
+    final ok = await showConfirmSwal(
+      icon: Icons.logout_rounded,
       title: "Logout",
       message: "Are you sure you want to logout?",
-      onConfirm: () async {
-        // Stop pushes for this device and end the session, then go to the login screen.
-        await PushNotificationService.instance.unregisterDevice();
-        // Tell the server so the rider goes offline and the token is revoked.
-        final token = _sessionService.token;
-        if (token != null) {
-          try {
-            await Get.find<ApiClient>()
-                .post(AppConstants.logoutEndpoint, token: token);
-          } catch (_) {}
-        }
-        OnlineStatusService.instance.reset();
-        _sessionService.clearSession();
-        Get.offAllNamed(AppRoutes.login);
-      },
-      confirmText: "LOGOUT",
-      confirmColor: Colors.red,
+      yesText: "Logout",
     );
+    if (!ok) return;
+
+    // Logging out can take a few seconds; going to the login screen closes this.
+    Get.dialog(
+      const PopScope(
+          canPop: false, child: Center(child: CircularProgressIndicator())),
+      barrierDismissible: false,
+    );
+    // Stop pushes for this device and end the session, then go to the login screen.
+    await PushNotificationService.instance.unregisterDevice();
+    // Tell the server so the rider goes offline and the token is revoked.
+    final token = _sessionService.token;
+    if (token != null) {
+      try {
+        await Get.find<ApiClient>()
+            .post(AppConstants.logoutEndpoint, token: token);
+      } catch (_) {}
+    }
+    OnlineStatusService.instance.reset();
+    _sessionService.clearSession();
+    Get.offAllNamed(AppRoutes.login);
   }
 
   Future<bool> confirmAppExit() async {
-    bool exit = false;
-    await Get.dialog(
-      AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-        title: Text("exitApp".tr),
-        content: Text("exitMessage".tr),
-        actions: [
-          TextButton(
-              onPressed: () => Get.back(), child: Text("no".tr.toUpperCase())),
-          ElevatedButton(
-            onPressed: () {
-              exit = true;
-              Get.back();
-              SystemNavigator.pop();
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            child: Text("yes".tr.toUpperCase(),
-                style: const TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+    final ok = await showConfirmSwal(
+      icon: Icons.logout_rounded,
+      title: "exitApp".tr,
+      message: "exitMessage".tr,
+      yesText: "yes".tr,
+      noText: "no".tr,
     );
-    return exit;
+    if (ok) SystemNavigator.pop();
+    return ok;
   }
 
   void submitMarkPending() {

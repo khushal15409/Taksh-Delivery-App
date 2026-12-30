@@ -1,4 +1,8 @@
 class UserModel {
+  /// Delivery modes, as the server names them.
+  static const String quick = 'quick';
+  static const String standard = 'standard';
+
   final int? id;
   final String? name;
   final String email;
@@ -11,6 +15,13 @@ class UserModel {
   final String? vehicleType;
   final String? vehicleNumber;
   final String? city;
+
+  /// Modes the rider's center set him up for. Empty when the server did not say.
+  final List<String> availableModes;
+
+  String get activeMode => isQuickFlow ? quick : standard;
+  bool get canSwitchMode =>
+      availableModes.contains(quick) && availableModes.contains(standard);
 
   UserModel({
     this.id,
@@ -25,6 +36,7 @@ class UserModel {
     this.vehicleType,
     this.vehicleNumber,
     this.city,
+    this.availableModes = const [],
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
@@ -56,6 +68,33 @@ class UserModel {
       vehicleType: userData['vehicle_type']?.toString(),
       vehicleNumber: userData['vehicle_number']?.toString(),
       city: cityName,
+      availableModes: _modes(userData['available_modes']),
+    );
+  }
+
+  static List<String> _modes(dynamic value) =>
+      value is List ? value.map((e) => e.toString()).toList() : const [];
+
+  /// This user with the mode fields of a login / profile / switch-mode answer. Everything
+  /// else, the login token above all, stays; a field the server left out stays too.
+  UserModel withModes(Map data) {
+    final type = data['order_type']?.toString();
+    return UserModel(
+      id: id,
+      name: name,
+      email: email,
+      mobileNumber: mobileNumber,
+      profilePhoto: profilePhoto,
+      token: token,
+      address: address,
+      isQuickFlow: type == null ? isQuickFlow : type == 'express',
+      orderType: type ?? orderType,
+      vehicleType: vehicleType,
+      vehicleNumber: vehicleNumber,
+      city: city,
+      availableModes: data['available_modes'] is List
+          ? _modes(data['available_modes'])
+          : availableModes,
     );
   }
 
@@ -73,6 +112,7 @@ class UserModel {
       'vehicle_type': vehicleType,
       'vehicle_number': vehicleNumber,
       'city': city,
+      'available_modes': availableModes,
     };
   }
 }

@@ -18,6 +18,12 @@ class SessionService extends GetxService {
   bool get isMockSession => _token.value?.startsWith('mock_') ?? false;
   bool get isQuickFlow => _user.value?.isQuickFlow ?? false;
 
+  /// Quick orders waiting for the rider, shown on the mode switch while he is in Standard.
+  final pendingQuickOrders = 0.obs;
+
+  /// Goes up with every mode change, so an older profile answer cannot undo a newer switch.
+  int modeChanges = 0;
+
   @override
   void onInit() {
     super.onInit();
@@ -48,7 +54,19 @@ class SessionService extends GetxService {
     _storage.write('user_data', jsonEncode(userModel.toJson()));
   }
 
+  /// Takes over the mode fields of a server answer without touching the login itself.
+  void applyModes(Map data) {
+    final current = _user.value;
+    if (current == null) return;
+    final updated = current.withModes(data);
+    _user.value = updated;
+    pendingQuickOrders.value =
+        int.tryParse('${data['pending_quick_orders'] ?? 0}') ?? 0;
+    _storage.write('user_data', jsonEncode(updated.toJson()));
+  }
+
   void clearSession() {
+    pendingQuickOrders.value = 0;
     _token.value = null;
     _user.value = null;
     _storage.remove(AppConstants.tokenKey);

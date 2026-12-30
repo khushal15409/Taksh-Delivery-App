@@ -54,9 +54,15 @@ class OnlineStatusService extends GetxService with WidgetsBindingObserver {
   Future<void> refresh() async {
     final token = _token;
     if (token == null) return;
+    final session = Get.find<SessionService>();
+    final modeChanges = session.modeChanges;
     try {
       final res = await _api.get(AppConstants.profileEndpoint, token: token);
       if (res is Map && res['success'] == true && res['data'] is Map) {
+        // Riders who were logged in before the switch existed learn their modes here.
+        if (session.token == token && session.modeChanges == modeChanges) {
+          session.applyModes(res['data'] as Map);
+        }
         _apply(_asBool(res['data']['is_online']));
       }
     } catch (_) {

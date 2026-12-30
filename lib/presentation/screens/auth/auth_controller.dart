@@ -6,6 +6,7 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../controllers/base_controller.dart';
 
+import 'package:delivery_boy/core/services/delivery_mode_service.dart';
 import 'package:delivery_boy/core/services/session_service.dart';
 import 'package:delivery_boy/core/services/push_notification_service.dart';
 
@@ -67,11 +68,7 @@ class AuthController extends BaseController {
       PushNotificationService.instance.onLogin();
 
       Get.snackbar(AppStrings.success, AppStrings.loginSuccessful);
-      if (finalUser.isQuickFlow) {
-        Get.offAllNamed(AppRoutes.quickHome);
-      } else {
-        Get.offAllNamed(AppRoutes.home);
-      }
+      DeliveryModeService.openHome();
     } catch (e) {
       hideLoading();
       handleError(e);
